@@ -2,6 +2,7 @@ import { MusicConnection } from '@prisma/client';
 import { db } from '../lib/db';
 import { mapLimit } from '../lib/limit';
 import * as lastfm from '../lib/lastfm';
+import { computeMood } from './mood';
 
 const FIRST_SYNC_LOOKBACK_MS = 7 * 24 * 60 * 60 * 1000;
 const OVERLAP_MS = 10 * 60 * 1000; // re-read a little to catch late scrobbles
@@ -60,6 +61,10 @@ export async function syncConnection(conn: MusicConnection): Promise<void> {
     }
 
     await enrichTags(played.concat(nowPlaying ? [nowPlaying] : []));
+
+    // Mood is worked out on every sync, so it stays fresh even when the
+    // background pass runs rarely (e.g. Vercel's free plan: once a day).
+    await computeMood(conn.userId);
 
     await db.musicConnection.update({
       where: { id: conn.id },

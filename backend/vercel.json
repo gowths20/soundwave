@@ -2,5 +2,8 @@
   "version": 2,
   "rewrites": [
     { "source": "/(.*)", "destination": "/api/index.ts" }
+  ],
+  "crons": [
+    { "path": "/internal/cron", "schedule": "0 3 * * *" }
   ]
 }
