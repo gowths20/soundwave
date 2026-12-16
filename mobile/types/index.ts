@@ -1,27 +1,13 @@
 export type ContentVisibility = 'everyone' | 'friends' | 'close_friends' | 'nobody';
 
-export interface Track {
-  id: string;
-  userId: string;
-  title: string;
-  genre?: string;
-  bpm?: number;
-  durationSeconds?: number;
-  audioUrl?: string;
-  waveformUrl?: string;
-  coverUrl?: string;
-  playCount: number;
-  status: 'processing' | 'ready' | 'failed';
-  uploadedAt: string;
-}
+export type MoodType = 'hype' | 'chill' | 'focus' | 'romantic' | 'melancholy' | 'party';
 
 export interface UserProfile {
   id: string;
   username: string;
   displayName: string;
-  avatarUrl?: string;
-  bio?: string;
-  isArtist: boolean;
+  avatarUrl?: string | null;
+  bio?: string | null;
 }
 
 export interface UserPrivacy {
@@ -32,10 +18,59 @@ export interface UserPrivacy {
   activityVisibility: ContentVisibility;
 }
 
-export interface FeedItem {
-  user: { id: string; displayName: string; avatarUrl?: string };
-  nowPlaying: { trackId: string; title: string; coverUrl?: string };
-  mood?: string;
+export interface Connection {
+  provider: 'lastfm' | 'apple_music';
+  externalUsername: string;
+  lastSyncedAt: string | null;
+  lastError: string | null;
 }
 
-export type MoodType = 'hype' | 'chill' | 'focus' | 'romantic' | 'melancholy' | 'party';
+export interface Me {
+  profile: UserProfile | null;
+  privacy: UserPrivacy | null;
+  connections: Connection[];
+  onboarding: { needsProfile: boolean; needsSource: boolean; needsPrivacy: boolean };
+}
+
+export interface NowPlaying {
+  title: string;
+  artist: string;
+  album: string | null;
+  coverUrl: string | null;
+  url: string | null;
+  isNowPlaying: boolean;
+  at: string;
+}
+
+/** What the API lets you see about one person. Hidden fields come back null. */
+export interface Presence {
+  user: UserProfile;
+  nowPlaying: NowPlaying | null;
+  mood: MoodType | null;
+  lastActiveAt: string | null;
+}
+
+export interface ProfileView extends Presence {
+  bio: string | null;
+  canSeeHistory: boolean;
+  canSeeLoved: boolean;
+  relationship: { isSelf: boolean; youFollow: boolean; followsYou: boolean; inYourCloseFriends: boolean };
+}
+
+export interface PlayItem {
+  title: string;
+  artist: string;
+  album?: string | null;
+  coverUrl: string | null;
+  url: string | null;
+  playedAt?: string;
+  lovedAt?: string | null;
+}
+
+export interface SearchUser extends UserProfile {
+  youFollow: boolean;
+}
+
+export interface MutualUser extends UserProfile {
+  isCloseFriend: boolean;
+}

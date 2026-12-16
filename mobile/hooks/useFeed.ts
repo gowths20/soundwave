@@ -1,39 +1,40 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
 import { api } from '../lib/api';
-import { supabase } from '../lib/supabase';
-import { FeedItem } from '../types';
+import { Presence } from '../types';
 
+const REFRESH_MS = 30_000;
+
+/**
+ * Friends' listening. Refreshes every 30 s while the screen is open. The API
+ * filters every item by privacy, so nothing private is ever sent here.
+ */
 export function useFeed() {
-  const [feed, setFeed] = useState<FeedItem[]>([]);
+  const [feed, setFeed] = useState<Presence[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const loaded = useRef(false);
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    const data = await api.get('/api/feed');
-    setFeed(data);
-    setLoading(false);
+  const load = useCallback(async (showSpinner: boolean) => {
+    if (showSpinner) setLoading(true);
+    try {
+      setFeed(await api.get<Presence[]>('/api/feed'));
+      setError(null);
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      loaded.current = true;
+      setLoading(false);
+    }
   }, []);
 
-  useEffect(() => {
-    refresh();
+  useFocusEffect(
+    useCallback(() => {
+      load(!loaded.current);
+      const id = setInterval(() => load(false), REFRESH_MS);
+      return () => clearInterval(id);
+    }, [load]),
+  );
 
-    const channel = supabase
-      .channel('friends-feed')
-      .on('broadcast', { event: 'now_playing' }, ({ payload }) => {
-        setFeed(prev => {
-          const idx = prev.findIndex(item => item.user.id === payload.userId);
-          if (idx >= 0) {
-            const updated = [...prev];
-            updated[idx] = { ...updated[idx], nowPlaying: payload };
-            return updated;
-          }
-          return prev;
-        });
-      })
-      .subscribe();
-
-    return () => { supabase.removeChannel(channel); };
-  }, [refresh]);
-
-  return { feed, loading, refresh };
+  return { feed, loading, error, refresh: () => load(true) };
 }

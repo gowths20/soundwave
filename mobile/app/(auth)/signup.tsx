@@ -1,20 +1,20 @@
 import { useState } from 'react';
 import { View, Text, TextInput, Pressable, Alert, ActivityIndicator } from 'react-native';
-import { useRouter } from 'expo-router';
 import { supabase } from '../../lib/supabase';
 
 export default function SignupScreen() {
-  const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
 
   const signup = async () => {
+    if (password.length < 8) return Alert.alert('Password too short', 'Use at least 8 characters.');
     setLoading(true);
-    const { error } = await supabase.auth.signUp({ email, password });
+    const { data, error } = await supabase.auth.signUp({ email: email.trim(), password });
     setLoading(false);
     if (error) return Alert.alert('Sign up failed', error.message);
-    router.push('/(auth)/profile-setup');
+    // With a session, the root layout moves on to profile setup by itself.
+    if (!data.session) Alert.alert('Check your email', 'Confirm your address, then log in.');
   };
 
   return (

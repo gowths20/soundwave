@@ -1,23 +1,41 @@
 import { Router } from 'express';
-import { PrismaClient } from '@prisma/client';
-import { redis } from '../lib/redis';
+import { Visibility } from '@prisma/client';
+import { db } from '../lib/db';
+import { asyncRoute, HttpError } from '../lib/asyncRoute';
+import { DEFAULT_PRIVACY, PrivacySettings } from '../lib/privacy';
 import { AuthRequest } from '../middleware/auth';
 
 export const privacyRouter = Router();
-const db = new PrismaClient();
 
-privacyRouter.get('/', async (req: AuthRequest, res) => {
+const FIELDS: (keyof PrivacySettings)[] = [
+  'nowPlayingVisibility',
+  'likedSongsVisibility',
+  'historyVisibility',
+  'moodVisibility',
+  'activityVisibility',
+];
+const VALUES = new Set<string>(Object.values(Visibility));
+
+privacyRouter.get('/', asyncRoute<AuthRequest>(async (req, res) => {
   const privacy = await db.userPrivacy.findUnique({ where: { userId: req.userId! } });
-  res.json(privacy);
-});
+  res.json(privacy ?? { userId: req.userId, ...DEFAULT_PRIVACY, isDefault: true });
+}));
 
-privacyRouter.put('/', async (req: AuthRequest, res) => {
-  const { nowPlayingVisibility, likedSongsVisibility, historyVisibility, moodVisibility, activityVisibility } = req.body;
+privacyRouter.put('/', asyncRoute<AuthRequest>(async (req, res) => {
+  const update: Partial<PrivacySettings> = {};
+  for (const f of FIELDS) {
+    const v = req.body?.[f];
+    if (v === undefined) continue;
+    if (!VALUES.has(v)) throw new HttpError(400, `Invalid value for ${f}`);
+    update[f] = v;
+  }
+  const exists = await db.user.findUnique({ where: { id: req.userId! }, select: { id: true } });
+  if (!exists) throw new HttpError(400, 'Create your profile first');
+
   const privacy = await db.userPrivacy.upsert({
     where: { userId: req.userId! },
-    update: { nowPlayingVisibility, likedSongsVisibility, historyVisibility, moodVisibility, activityVisibility },
-    create: { userId: req.userId!, nowPlayingVisibility, likedSongsVisibility, historyVisibility, moodVisibility, activityVisibility },
+    update,
+    create: { userId: req.userId!, ...DEFAULT_PRIVACY, ...update },
   });
-  await redis.setex(`user:${req.userId}:privacy`, 300, JSON.stringify(privacy));
   res.json(privacy);
-});
+}));

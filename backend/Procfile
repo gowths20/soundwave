@@ -1,2 +1,2 @@
 web: npm start
-worker: npm run worker:all
+worker: npm run worker

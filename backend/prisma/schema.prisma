@@ -1,5 +1,5 @@
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
   previewFeatures = ["multiSchema"]
 }
 
@@ -19,78 +19,113 @@ enum Visibility {
   @@schema("soundwave")
 }
 
+/// App profile. id is the Supabase auth user id.
 model User {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id          String   @id @db.Uuid
   username    String   @unique
   displayName String   @map("display_name")
   email       String   @unique
   avatarUrl   String?  @map("avatar_url")
   bio         String?
-  isArtist    Boolean  @default(false) @map("is_artist")
   createdAt   DateTime @default(now()) @map("created_at")
 
-  tracks         Track[]
-  listenHistory  ListenHistory[]
-  likes          Like[]
-  following      Friendship[]    @relation("follower")
-  followers      Friendship[]    @relation("following")
-  closeFriends   CloseFriend[]   @relation("owner")
-  closeFriendOf  CloseFriend[]   @relation("friend")
+  following      Friendship[]      @relation("follower")
+  followers      Friendship[]      @relation("following")
+  closeFriends   CloseFriend[]     @relation("owner")
+  closeFriendOf  CloseFriend[]     @relation("friend")
   privacy        UserPrivacy?
   mood           UserMood?
+  connections    MusicConnection[]
+  plays          Play[]
+  lovedTracks    LovedTrack[]
+  listeningState ListeningState?
 
   @@map("users")
   @@schema("soundwave")
 }
 
-model Track {
-  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId          String   @map("user_id") @db.Uuid
-  title           String
-  genre           String?
-  bpm             Int?
-  durationSeconds Int?     @map("duration_seconds")
-  audioUrl        String?  @map("audio_url")
-  waveformUrl     String?  @map("waveform_url")
-  coverUrl        String?  @map("cover_url")
-  playCount       Int      @default(0) @map("play_count")
-  status          String   @default("processing")
-  uploadedAt      DateTime @default(now()) @map("uploaded_at")
+/// A music source the user connected (Last.fm now; Apple Music later).
+model MusicConnection {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  provider         String // 'lastfm' | 'apple_music'
+  externalUsername String    @map("external_username")
+  connectedAt      DateTime  @default(now()) @map("connected_at")
+  lastSyncedAt     DateTime? @map("last_synced_at")
+  lastLovedSyncAt  DateTime? @map("last_loved_sync_at")
+  lastError        String?   @map("last_error")
+  active           Boolean   @default(true)
 
-  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  listenHistory ListenHistory[]
-  likes         Like[]
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@map("tracks")
+  @@unique([userId, provider])
+  @@index([active, lastSyncedAt])
+  @@map("music_connections")
   @@schema("soundwave")
 }
 
-model ListenHistory {
-  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId        String   @map("user_id") @db.Uuid
-  trackId       String   @map("track_id") @db.Uuid
-  listenedAt    DateTime @default(now()) @map("listened_at")
-  secondsPlayed Int      @default(0) @map("seconds_played")
-  completed     Boolean  @default(false)
+/// One completed listen reported by a source. No link to any hosted track.
+model Play {
+  id       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId   String   @map("user_id") @db.Uuid
+  source   String
+  title    String
+  artist   String
+  album    String?
+  coverUrl String?  @map("cover_url")
+  url      String?
+  playedAt DateTime @map("played_at")
 
-  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  track Track @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([userId, listenedAt(sort: Desc)])
-  @@map("listen_history")
+  @@unique([userId, playedAt, title, artist])
+  @@index([userId, playedAt(sort: Desc)])
+  @@map("plays")
   @@schema("soundwave")
 }
 
-model Like {
-  userId  String   @map("user_id") @db.Uuid
-  trackId String   @map("track_id") @db.Uuid
-  likedAt DateTime @default(now()) @map("liked_at")
+model LovedTrack {
+  userId   String    @map("user_id") @db.Uuid
+  title    String
+  artist   String
+  coverUrl String?   @map("cover_url")
+  url      String?
+  lovedAt  DateTime? @map("loved_at")
 
-  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  track Track @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@id([userId, trackId])
-  @@map("likes")
+  @@id([userId, title, artist])
+  @@map("loved_tracks")
+  @@schema("soundwave")
+}
+
+/// Latest known "now playing" per user, refreshed by sync.
+model ListeningState {
+  userId       String   @id @map("user_id") @db.Uuid
+  isNowPlaying Boolean  @default(false) @map("is_now_playing")
+  title        String?
+  artist       String?
+  album        String?
+  coverUrl     String?  @map("cover_url")
+  url          String?
+  source       String?
+  updatedAt    DateTime @default(now()) @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("listening_state")
+  @@schema("soundwave")
+}
+
+/// Shared tag cache used for mood. Not user data.
+model TrackTags {
+  artist    String
+  title     String
+  tags      String[]
+  fetchedAt DateTime @default(now()) @map("fetched_at")
+
+  @@id([artist, title])
+  @@map("track_tags")
   @@schema("soundwave")
 }
 
@@ -121,12 +156,12 @@ model CloseFriend {
 }
 
 model UserPrivacy {
-  userId                String     @id @map("user_id") @db.Uuid
-  nowPlayingVisibility  Visibility @default(friends) @map("now_playing_visibility")
-  likedSongsVisibility  Visibility @default(friends) @map("liked_songs_visibility")
-  historyVisibility     Visibility @default(close_friends) @map("history_visibility")
-  moodVisibility        Visibility @default(close_friends) @map("mood_visibility")
-  activityVisibility    Visibility @default(close_friends) @map("activity_visibility")
+  userId               String     @id @map("user_id") @db.Uuid
+  nowPlayingVisibility Visibility @default(friends) @map("now_playing_visibility")
+  likedSongsVisibility Visibility @default(friends) @map("liked_songs_visibility")
+  historyVisibility    Visibility @default(close_friends) @map("history_visibility")
+  moodVisibility       Visibility @default(close_friends) @map("mood_visibility")
+  activityVisibility   Visibility @default(close_friends) @map("activity_visibility")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

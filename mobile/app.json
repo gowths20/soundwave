@@ -7,23 +7,28 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
-    "splash": { "backgroundColor": "#000000" },
+    "splash": {
+      "backgroundColor": "#000000"
+    },
     "ios": {
-      "supportsTablet": false,
-      "infoPlist": {
-        "UIBackgroundModes": ["audio", "fetch"],
-        "NSMicrophoneUsageDescription": "Soundwave needs microphone access for voice messages",
-        "NSPhotoLibraryUsageDescription": "Soundwave needs access to your photos for profile and cover art"
-      }
+      "supportsTablet": false
     },
     "android": {
-      "adaptiveIcon": { "foregroundImage": "./assets/adaptive-icon.png", "backgroundColor": "#000000" },
-      "permissions": ["READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE", "FOREGROUND_SERVICE"]
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#000000"
+      },
+      "permissions": []
     },
     "plugins": [
       "expo-router",
-      "expo-av",
-      ["expo-notifications", { "sounds": [] }]
+      "expo-web-browser",
+      [
+        "expo-notifications",
+        {
+          "sounds": []
+        }
+      ]
     ]
   }
 }

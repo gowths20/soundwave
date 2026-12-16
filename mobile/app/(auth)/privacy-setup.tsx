@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { View, Text, Pressable, ActivityIndicator, ScrollView } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Text, Pressable, ActivityIndicator, ScrollView, Alert } from 'react-native';
 import { api } from '../../lib/api';
+import { useAuthStore } from '../../store/authStore';
 import { ContentVisibility, UserPrivacy } from '../../types';
-import { PrivacySelector } from '../../components/PrivacySelector';
+import { PrivacySelector, PrivacyLegend } from '../../components/PrivacySelector';
 
 export default function PrivacySetupScreen() {
-  const router = useRouter();
+  const refreshMe = useAuthStore((s) => s.refreshMe);
   const [privacy, setPrivacy] = useState<UserPrivacy>({
     nowPlayingVisibility: 'friends',
     likedSongsVisibility: 'friends',
@@ -16,29 +16,35 @@ export default function PrivacySetupScreen() {
   });
   const [loading, setLoading] = useState(false);
 
-  const set = (key: keyof UserPrivacy) => (v: ContentVisibility) => setPrivacy(p => ({ ...p, [key]: v }));
+  const set = (key: keyof UserPrivacy) => (v: ContentVisibility) => setPrivacy((p) => ({ ...p, [key]: v }));
 
   const finish = async () => {
     setLoading(true);
-    await api.put('/api/privacy', privacy);
-    setLoading(false);
-    router.replace('/(tabs)');
+    try {
+      await api.put('/api/privacy', privacy);
+      await refreshMe(); // root layout opens the feed
+    } catch (e: any) {
+      Alert.alert('Could not save', e.message);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <ScrollView className="flex-1 bg-black px-6 pt-20">
-      <Text className="text-zinc-400 text-sm mb-1">Step 4 of 4</Text>
+      <Text className="text-zinc-400 text-sm mb-1">Step 3 of 3</Text>
       <Text className="text-white text-3xl font-black mb-2">Your privacy</Text>
-      <Text className="text-zinc-400 mb-8">Set once. Never interrupted during playback.</Text>
+      <Text className="text-zinc-400 mb-6">Set it once. You can change it any time in Settings.</Text>
 
+      <PrivacyLegend />
       <PrivacySelector label="Now playing" value={privacy.nowPlayingVisibility} onChange={set('nowPlayingVisibility')} />
-      <PrivacySelector label="Liked songs" value={privacy.likedSongsVisibility} onChange={set('likedSongsVisibility')} />
-      <PrivacySelector label="Listen history" value={privacy.historyVisibility} onChange={set('historyVisibility')} />
+      <PrivacySelector label="Loved songs" value={privacy.likedSongsVisibility} onChange={set('likedSongsVisibility')} />
+      <PrivacySelector label="Listening history" value={privacy.historyVisibility} onChange={set('historyVisibility')} />
       <PrivacySelector label="Mood" value={privacy.moodVisibility} onChange={set('moodVisibility')} />
-      <PrivacySelector label="Activity status" value={privacy.activityVisibility} onChange={set('activityVisibility')} />
+      <PrivacySelector label="Last active" value={privacy.activityVisibility} onChange={set('activityVisibility')} />
 
       <Pressable onPress={finish} disabled={loading} className="bg-orange-500 rounded-xl py-4 items-center mt-8 mb-12">
-        {loading ? <ActivityIndicator color="white" /> : <Text className="text-white font-bold text-base">Start Listening</Text>}
+        {loading ? <ActivityIndicator color="white" /> : <Text className="text-white font-bold text-base">Done</Text>}
       </Pressable>
     </ScrollView>
   );

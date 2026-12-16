@@ -1,20 +1,18 @@
 import { useState } from 'react';
 import { View, Text, TextInput, Pressable, Alert, ActivityIndicator } from 'react-native';
-import { useRouter } from 'expo-router';
 import { supabase } from '../../lib/supabase';
 
 export default function LoginScreen() {
-  const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
 
   const login = async () => {
     setLoading(true);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     setLoading(false);
-    if (error) return Alert.alert('Login failed', error.message);
-    router.replace('/(tabs)');
+    if (error) Alert.alert('Login failed', error.message);
+    // On success the root layout routes to onboarding or the feed.
   };
 
   return (

@@ -1,47 +1,31 @@
 import { Router } from 'express';
-import { PrismaClient } from '@prisma/client';
-import { redis } from '../lib/redis';
+import { db } from '../lib/db';
+import { asyncRoute } from '../lib/asyncRoute';
+import { withTimeout } from '../lib/timeout';
 import { AuthRequest } from '../middleware/auth';
+import { getPresence } from '../services/presence';
+import { syncUsersIfStale } from '../services/sync';
 
 export const feedRouter = Router();
-const db = new PrismaClient();
 
-function isAllowed(visibility: string, tier: string): boolean {
-  if (visibility === 'everyone') return true;
-  if (visibility === 'friends') return ['friend', 'close_friend', 'self'].includes(tier);
-  if (visibility === 'close_friends') return ['close_friend', 'self'].includes(tier);
-  return false;
-}
-
-feedRouter.get('/', async (req: AuthRequest, res) => {
+/** People you follow, with whatever each of them lets you see. */
+feedRouter.get('/', asyncRoute<AuthRequest>(async (req, res) => {
   const viewerId = req.userId!;
-  try {
-    const following = await db.friendship.findMany({ where: { followerId: viewerId } });
+  const following = await db.friendship.findMany({ where: { followerId: viewerId }, select: { followingId: true } });
+  const ids = following.map((f) => f.followingId);
 
-    const items = await Promise.all(following.map(async ({ followingId }) => {
-      try {
-        const nowPlayingRaw = await redis.get(`user:${followingId}:now_playing`);
-        if (!nowPlayingRaw) return null;
+  // Poll Last.fm for the people being looked at, but don't hold the feed hostage.
+  await withTimeout(syncUsersIfStale(ids), 4000);
 
-        const privacyRaw = await redis.get(`user:${followingId}:privacy`);
-        const privacy = privacyRaw ? JSON.parse(privacyRaw) : { nowPlayingVisibility: 'friends', moodVisibility: 'close_friends' };
-
-        const isMutual = await db.friendship.findUnique({ where: { followerId_followingId: { followerId: followingId, followingId: viewerId } } });
-        const isCloseFriend = await db.closeFriend.findUnique({ where: { ownerId_friendId: { ownerId: followingId, friendId: viewerId } } });
-        const tier = isCloseFriend ? 'close_friend' : isMutual ? 'friend' : 'follower';
-
-        if (!isAllowed(privacy.nowPlayingVisibility, tier)) return null;
-
-        const nowPlaying = JSON.parse(nowPlayingRaw);
-        const mood = isAllowed(privacy.moodVisibility, tier) ? await redis.get(`user:${followingId}:mood`) : null;
-        const user = await db.user.findUnique({ where: { id: followingId }, select: { id: true, displayName: true, avatarUrl: true } });
-
-        return { user, nowPlaying, mood };
-      } catch { return null; }
-    }));
-
-    res.json(items.filter(Boolean));
-  } catch (e: any) {
-    res.status(500).json({ error: e.message });
-  }
-});
+  const items = await getPresence(ids, viewerId);
+  items.sort((a, b) => {
+    const rank = (x: typeof a) => (x.nowPlaying?.isNowPlaying ? 2 : x.nowPlaying ? 1 : 0);
+    const r = rank(b) - rank(a);
+    if (r) return r;
+    const ta = (a.nowPlaying?.at ?? a.lastActiveAt)?.getTime() ?? 0;
+    const tb = (b.nowPlaying?.at ?? b.lastActiveAt)?.getTime() ?? 0;
+    return tb - ta;
+  });
+  // Never send `tier`: it would reveal who put the viewer on their close friends list.
+  res.json(items.map(({ canSeeHistory, canSeeLoved, tier, ...rest }) => rest));
+}));
