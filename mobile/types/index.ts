@@ -19,7 +19,7 @@ export interface UserPrivacy {
 }
 
 export interface Connection {
-  provider: 'lastfm' | 'apple_music';
+  provider: 'listenbrainz' | 'lastfm' | 'apple_music';
   externalUsername: string;
   lastSyncedAt: string | null;
   lastError: string | null;

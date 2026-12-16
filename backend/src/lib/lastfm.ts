@@ -1,7 +1,9 @@
 import { createHash } from 'crypto';
+import { asArray, ParsedTrack } from './track';
 
 // Last.fm Web API client. Docs: https://www.last.fm/api
-// Read the API terms before launch (storage limits, commercial use).
+// Since 1 Dec 2026 Last.fm API keys need a paid Last.fm Pro subscription,
+// so this source is off unless LASTFM_API_KEY is set. ListenBrainz is the default.
 
 const API_ROOT = 'https://ws.audioscrobbler.com/2.0/';
 const USER_AGENT = 'Soundwave/0.2 (social listening app)';
@@ -64,21 +66,8 @@ export async function getSessionUsername(token: string): Promise<string> {
 
 // ── Parsing (pure, unit-tested) ──────────────────────────────────────────────
 
-export interface ParsedTrack {
-  title: string;
-  artist: string;
-  album: string | null;
-  coverUrl: string | null;
-  url: string | null;
-  playedAt: Date | null; // null when now playing
-  nowPlaying: boolean;
-}
-
-/** Last.fm returns a single object instead of an array when there is one item. */
-export function asArray<T>(v: T | T[] | undefined | null): T[] {
-  if (v == null) return [];
-  return Array.isArray(v) ? v : [v];
-}
+export { asArray } from './track';
+export type { ParsedTrack } from './track';
 
 export function pickImage(images: any): string | null {
   const list = asArray<any>(images);

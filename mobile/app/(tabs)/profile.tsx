@@ -24,7 +24,8 @@ export default function MyProfileScreen() {
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const profile = me?.profile;
-  const lastfm = me?.connections.find((c) => c.provider === 'lastfm');
+  const conn = me?.connections[0];
+  const sourceName = conn?.provider === 'lastfm' ? 'Last.fm' : 'ListenBrainz';
 
   return (
     <ScrollView className="flex-1 bg-black px-4 pt-16" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={load} tintColor="#FF5500" />}>
@@ -41,15 +42,15 @@ export default function MyProfileScreen() {
       {profile?.bio ? <Text className="text-zinc-300 mb-4">{profile.bio}</Text> : null}
 
       <Pressable onPress={() => router.push('/settings/connections')} className="bg-zinc-900 rounded-xl px-4 py-3 mb-6">
-        {lastfm ? (
+        {conn ? (
           <>
-            <Text className="text-white text-sm">Last.fm: {lastfm.externalUsername}</Text>
-            <Text className={lastfm.lastError ? 'text-red-400 text-xs mt-1' : 'text-zinc-500 text-xs mt-1'}>
-              {lastfm.lastError ? 'Last sync failed. Tap for details.' : `Synced ${timeAgo(lastfm.lastSyncedAt) || 'soon'}`}
+            <Text className="text-white text-sm">{sourceName}: {conn.externalUsername}</Text>
+            <Text className={conn.lastError ? 'text-red-400 text-xs mt-1' : 'text-zinc-500 text-xs mt-1'}>
+              {conn.lastError ? 'Last sync failed. Tap for details.' : `Synced ${timeAgo(conn.lastSyncedAt) || 'soon'}`}
             </Text>
           </>
         ) : (
-          <Text className="text-orange-500 text-sm font-semibold">Connect Last.fm so friends can see your music ›</Text>
+          <Text className="text-orange-500 text-sm font-semibold">Connect ListenBrainz so friends can see your music ›</Text>
         )}
       </Pressable>
 

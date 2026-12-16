@@ -65,7 +65,6 @@ export default function RootLayout() {
       >
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="connect/lastfm" options={{ headerShown: false }} />
       </Stack>
       {blocking && (
         <View style={StyleSheet.absoluteFill} className="bg-black items-center justify-center px-8">

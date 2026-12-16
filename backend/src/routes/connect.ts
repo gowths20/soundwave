@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { db } from '../lib/db';
 import * as lastfm from '../lib/lastfm';
+import * as listenbrainz from '../lib/listenbrainz';
 import { asyncRoute, HttpError } from '../lib/asyncRoute';
 import { authMiddleware, AuthRequest } from '../middleware/auth';
 import { syncConnection } from '../services/sync';
@@ -65,23 +66,53 @@ connectRouter.post('/lastfm', authMiddleware, asyncRoute<AuthRequest>(async (req
     throw e;
   }
 
+  res.json(await linkConnection(req.userId!, 'lastfm', username));
+}));
+
+/**
+ * ListenBrainz: the user pastes their user token once. Validating it proves
+ * which account is theirs; the token itself is not stored (all reads are public).
+ */
+connectRouter.post('/listenbrainz', authMiddleware, asyncRoute<AuthRequest>(async (req, res) => {
+  const token = String(req.body.token ?? '').trim();
+  if (!/^[A-Za-z0-9-]{20,64}$/.test(token)) throw new HttpError(400, 'That doesn\'t look like a ListenBrainz user token');
+
+  const user = await db.user.findUnique({ where: { id: req.userId! } });
+  if (!user) throw new HttpError(400, 'Create your profile first');
+
+  let username: string;
+  try {
+    username = await listenbrainz.validateToken(token);
+  } catch (e) {
+    if (e instanceof listenbrainz.ListenBrainzError) {
+      throw new HttpError(400, 'ListenBrainz did not accept that token. Copy it again from your ListenBrainz settings.');
+    }
+    throw e;
+  }
+
+  const conn = await linkConnection(req.userId!, 'listenbrainz', username);
+  res.json(conn);
+}));
+
+/** Save a verified connection (one external account per Soundwave user) and run the first sync. */
+async function linkConnection(userId: string, provider: string, username: string) {
   const taken = await db.musicConnection.findFirst({
-    where: { provider: 'lastfm', externalUsername: { equals: username, mode: 'insensitive' }, NOT: { userId: req.userId! } },
+    where: { provider, externalUsername: { equals: username, mode: 'insensitive' }, NOT: { userId } },
   });
-  if (taken) throw new HttpError(409, 'That Last.fm account is already linked to another Soundwave user');
+  if (taken) throw new HttpError(409, 'That account is already linked to another Soundwave user');
 
+  // One active source per user: connecting a new one replaces the old.
+  await db.musicConnection.deleteMany({ where: { userId, NOT: { provider } } });
   const conn = await db.musicConnection.upsert({
-    where: { userId_provider: { userId: req.userId!, provider: 'lastfm' } },
+    where: { userId_provider: { userId, provider } },
     update: { externalUsername: username, active: true, lastError: null, lastSyncedAt: null, lastLovedSyncAt: null },
-    create: { userId: req.userId!, provider: 'lastfm', externalUsername: username },
+    create: { userId, provider, externalUsername: username },
   });
 
-  // First sync so the profile isn't empty. Errors are recorded on the connection.
   await syncConnection(conn).catch((e) => console.warn('[connect] first sync failed', e.message));
   const fresh = await db.musicConnection.findUnique({ where: { id: conn.id } });
-
-  res.json({ provider: 'lastfm', externalUsername: username, lastSyncedAt: fresh?.lastSyncedAt, lastError: fresh?.lastError });
-}));
+  return { provider, externalUsername: username, lastSyncedAt: fresh?.lastSyncedAt ?? null, lastError: fresh?.lastError ?? null };
+}
 
 /** Disconnect a source and delete everything we stored from it. */
 connectRouter.delete('/:provider', authMiddleware, asyncRoute<AuthRequest>(async (req, res) => {
