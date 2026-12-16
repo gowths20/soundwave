@@ -1,8 +1,26 @@
-import { View, Text, Pressable } from 'react-native';
+import { useState } from 'react';
+import { View, Text, Pressable, Alert, ActivityIndicator } from 'react-native';
+import { supabase } from '../../lib/supabase';
 import { useRouter } from 'expo-router';
 
 export default function WelcomeScreen() {
   const router = useRouter();
+  const [busy, setBusy] = useState(false);
+
+  // Development only: sign in without an email, to test quickly.
+  const tryWithoutAccount = async () => {
+    setBusy(true);
+    const { error } = await supabase.auth.signInAnonymously();
+    setBusy(false);
+    if (error) {
+      Alert.alert(
+        'Anonymous sign-in is off',
+        'Turn on "Allow anonymous sign-ins" in Supabase (Authentication → Sign In / Providers), then try again.',
+      );
+    }
+    // On success the root layout continues to profile setup.
+  };
+
   return (
     <View className="flex-1 bg-black items-center justify-center px-8">
       <Text className="text-orange-500 text-5xl font-black mb-2">🎵</Text>
@@ -17,6 +35,11 @@ export default function WelcomeScreen() {
       <Pressable onPress={() => router.push('/(auth)/login')} className="w-full bg-zinc-900 rounded-2xl py-4 items-center">
         <Text className="text-white font-semibold text-base">Log In</Text>
       </Pressable>
+      {__DEV__ && (
+        <Pressable onPress={tryWithoutAccount} disabled={busy} className="mt-6 py-3">
+          {busy ? <ActivityIndicator color="#888" /> : <Text className="text-zinc-500 text-sm">Continue without an account (testing)</Text>}
+        </Pressable>
+      )}
     </View>
   );
 }

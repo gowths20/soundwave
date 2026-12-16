@@ -45,13 +45,15 @@ meRouter.post('/profile', asyncRoute<AuthRequest>(async (req, res) => {
 
   if (!USERNAME_RE.test(username)) throw new HttpError(400, 'Username must be 3–20 characters: a–z, 0–9, _ or .');
   if (!displayName || displayName.length > 40) throw new HttpError(400, 'Display name is required (max 40 characters)');
-  if (!req.userEmail) throw new HttpError(400, 'Your account has no email address');
+  // Anonymous test sign-ins (Supabase anonymous auth) have no email; give them
+  // a unique placeholder so the profile can be created.
+  const email = req.userEmail ?? `anon-${req.userId}@users.soundwave.invalid`;
 
   try {
     const user = await db.user.upsert({
       where: { id: req.userId! },
       update: { username, displayName, bio },
-      create: { id: req.userId!, email: req.userEmail, username, displayName, bio },
+      create: { id: req.userId!, email, username, displayName, bio },
     });
     res.json(serializeUser(user));
   } catch (e) {
