@@ -17,7 +17,7 @@ export default function FeedScreen() {
         renderItem={({ item }) => <FriendNowPlayingCard item={item} />}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={refresh} tintColor="#FF5500" />}
         ListEmptyComponent={
-          loading ? null : (
+          loading ? undefined : (
             <View className="items-center mt-20">
               <Text className="text-zinc-500 text-center mb-4">Follow friends to see what they're listening to.</Text>
               <Pressable onPress={() => router.push('/(tabs)/find')} className="bg-orange-500 rounded-xl px-6 py-3">

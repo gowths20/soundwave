@@ -63,7 +63,7 @@ export default function FindScreen() {
           </Pressable>
         )}
         ListEmptyComponent={
-          !loading && query.trim().length >= 2 ? <Text className="text-zinc-500 text-center mt-10">No one found</Text> : null
+          !loading && query.trim().length >= 2 ? <Text className="text-zinc-500 text-center mt-10">No one found</Text> : undefined
         }
       />
     </View>
