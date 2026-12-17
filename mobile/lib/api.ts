@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { loggedFetch } from './netlog';
 
 export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000';
 
@@ -10,7 +11,7 @@ export class ApiError extends Error {
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const { data: { session } } = await supabase.auth.getSession();
-  const res = await fetch(`${API_URL}${path}`, {
+  const res = await loggedFetch(`${API_URL}${path}`, {
     method,
     headers: {
       'Content-Type': 'application/json',
