@@ -3,6 +3,10 @@ import { View, Text, Pressable, Alert, ActivityIndicator } from 'react-native';
 import { supabase } from '../../lib/supabase';
 import { useRouter } from 'expo-router';
 
+// Shown in development builds, or in any build when EXPO_PUBLIC_ENABLE_TEST_LOGIN=1.
+// Leave that variable unset for App Store builds.
+const SHOW_TEST_LOGIN = __DEV__ || process.env.EXPO_PUBLIC_ENABLE_TEST_LOGIN === '1';
+
 export default function WelcomeScreen() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -35,7 +39,7 @@ export default function WelcomeScreen() {
       <Pressable onPress={() => router.push('/(auth)/login')} className="w-full bg-zinc-900 rounded-2xl py-4 items-center">
         <Text className="text-white font-semibold text-base">Log In</Text>
       </Pressable>
-      {__DEV__ && (
+      {SHOW_TEST_LOGIN && (
         <Pressable onPress={tryWithoutAccount} disabled={busy} className="mt-6 py-3">
           {busy ? <ActivityIndicator color="#888" /> : <Text className="text-zinc-500 text-sm">Continue without an account (testing)</Text>}
         </Pressable>
