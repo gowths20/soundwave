@@ -14,7 +14,7 @@ export async function authMiddleware(req: AuthRequest, res: Response, next: Next
     const { data: { user }, error } = await supabase.auth.getUser(token);
     if (error || !user) return res.status(401).json({ error: 'Invalid token' });
     req.userId = user.id;
-    req.userEmail = user.email ?? undefined;
+    req.userEmail = user.email || undefined; // anonymous users have email ""
     next();
   } catch (e) {
     next(e);

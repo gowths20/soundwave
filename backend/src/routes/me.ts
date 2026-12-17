@@ -47,7 +47,7 @@ meRouter.post('/profile', asyncRoute<AuthRequest>(async (req, res) => {
   if (!displayName || displayName.length > 40) throw new HttpError(400, 'Display name is required (max 40 characters)');
   // Anonymous test sign-ins (Supabase anonymous auth) have no email; give them
   // a unique placeholder so the profile can be created.
-  const email = req.userEmail ?? `anon-${req.userId}@users.soundwave.invalid`;
+  const email = req.userEmail || `anon-${req.userId}@users.soundwave.invalid`;
 
   try {
     const user = await db.user.upsert({
@@ -58,7 +58,11 @@ meRouter.post('/profile', asyncRoute<AuthRequest>(async (req, res) => {
     res.json(serializeUser(user));
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
-      throw new HttpError(409, 'That username is taken');
+      // Say which unique field clashed instead of always blaming the username.
+      const target = String((e.meta as any)?.target ?? '');
+      if (target.includes('username')) throw new HttpError(409, 'That username is taken');
+      if (target.includes('email')) throw new HttpError(409, 'An account with this email already has a profile');
+      throw new HttpError(409, 'This profile clashes with an existing one');
     }
     throw e;
   }
