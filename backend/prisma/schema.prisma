@@ -16,6 +16,7 @@ enum Visibility {
   close_friends
   nobody
 
+  @@map("visibility") // the Postgres type is lowercase (created in 001_initial.sql)
   @@schema("soundwave")
 }
 
