@@ -4,6 +4,8 @@ import { db } from '../lib/db';
 import { supabase } from '../lib/supabase';
 import { asyncRoute, HttpError } from '../lib/asyncRoute';
 import { AuthRequest } from '../middleware/auth';
+import { withTimeout } from '../lib/timeout';
+import { syncUsersIfStale } from '../services/sync';
 
 export const meRouter = Router();
 
@@ -70,6 +72,8 @@ meRouter.post('/profile', asyncRoute<AuthRequest>(async (req, res) => {
 
 /** Your own recent plays (always visible to yourself). */
 meRouter.get('/plays', asyncRoute<AuthRequest>(async (req, res) => {
+  // Refresh your own listening when you look at it (not only when friends do).
+  await withTimeout(syncUsersIfStale([req.userId!]), 4000);
   const plays = await db.play.findMany({
     where: { userId: req.userId! },
     orderBy: { playedAt: 'desc' },
